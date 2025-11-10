@@ -1,5 +1,4 @@
 import Post from "../models/postModel.js";
-import User from "../models/userModel.js";
 
 export const createPost = async (req, res) => {
     try {
@@ -15,8 +14,8 @@ export const createPost = async (req, res) => {
 export const getAllPosts = async (req, res) => {
     try {
         const posts = await Post.find()
-            .populate("user", "username")
-            .populate("likes", "username")
+            .populate("user", "username image bio")
+            .populate("likes", "username image")
             .sort({ createdAt: -1 });
         res.json(posts);
     } catch (error) {
@@ -38,6 +37,8 @@ export const likePost = async (req, res) => {
         }
 
         await post.save();
+        await post.populate("user", "username image bio");
+        await post.populate("likes", "username image");
         res.json(post);
     } catch (error) {
         res.status(500).json({ message: error.message });
@@ -47,7 +48,22 @@ export const likePost = async (req, res) => {
 export const deletePost = async (req, res) => {
     try {
         const { postId } = req.params;
-        await Post.findByIdAndDelete(postId);
+        const { userId } = req.body;
+
+        if (!userId) {
+            return res.status(400).json({ message: "User ID is required" });
+        }
+
+        const post = await Post.findById(postId);
+        if (!post) {
+            return res.status(404).json({ message: "Post not found" });
+        }
+
+        if (post.user.toString() !== userId) {
+            return res.status(403).json({ message: "You are not allowed to delete this post" });
+        }
+
+        await Post.deleteOne({ _id: postId });
         res.json({ message: "Post deleted" });
     } catch (error) {
         res.status(500).json({ message: error.message });
